@@ -70,9 +70,13 @@ git tag v10.0.0 && git push origin v10.0.0
 
 …or run the **Backend CI** workflow manually from the Actions tab on `main` with a `version` input (e.g. `10.0.1`).
 
-<Callout type="note" title="Required secrets">
-`GITHUB_TOKEN` (auto-provided) publishes container images to GHCR. Releases also
-need a `NUGET_API_KEY` repository secret to push packages to NuGet.org.
+<Callout type="note" title="No stored secrets">
+`GITHUB_TOKEN` (auto-provided) publishes container images to GHCR. NuGet.org uses
+[Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing): the
+publish job runs in the `nuget` environment and `NuGet/login` swaps its GitHub OIDC token
+for a key that lasts one hour, so there is no API key to rotate. In a fork, add a nuget.org
+Trusted Publishing policy for your repository, `backend.yml` and the `nuget` environment,
+and set `user:` on the `NuGet/login` step to your nuget.org account.
 </Callout>
 
 ## frontend.yml - lint, build, E2E
