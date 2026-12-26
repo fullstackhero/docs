@@ -1,0 +1,39 @@
+---
+title: FacturacionFiscalNext — Honduras fiscal invoicing
+lastUpdated: 2026-12-26
+description: Product-specific architecture, PDF generation, database and SAR readiness for the FacturacionFiscalNext Honduras invoicing application.
+sidebar:
+  label: FacturacionFiscalNext (Honduras)
+  order: 8
+pageType: guide
+seo:
+  title: 'FacturacionFiscalNext Honduras invoicing architecture'
+  description: 'SQL Server and Azure deployment profile, fiscal PDF generation, and SAR 2027 readiness.'
+---
+
+This page records the deployment and fiscal-document decisions for the FacturacionFiscalNext product. It is a product-specific profile; other projects generated from the starter kit can use different providers.
+
+## Product stack
+
+- Backend: .NET 10 modular monolith, EF Core 10, SQL Server/Azure SQL, and Finbuckle tenant isolation.
+- Clients: Admin, Dashboard and POS, built with React and Vite.
+- Local orchestration: .NET Aspire provisions SQL Server and starts the API and clients.
+- Production: Azure-managed services. Schema changes run through the one-shot DbMigrator; the API does not apply migrations on startup.
+
+PostgreSQL and MinIO are not requirements for this product. Integration tests use SQL Server Testcontainers and Azurite for the Azure Blob behaviors exercised by the general Files module. Optional S3-compatible source support does not provision or require MinIO.
+
+## Fiscal HTML and PDF representations
+
+The issued fiscal document and its issuer, customer, authorization and calculation snapshots are persisted in SQL. The HTML representation and render metadata are persisted with the representation record. New PDF bytes are generated in memory from those immutable snapshots when downloaded or attached to email; new PDFs are not uploaded to Blob Storage.
+
+The representation record captures the template version, PDF hash, QR payload and annulment state needed for regeneration. A regenerated PDF is returned only when its hash matches the recorded hash and a matching renderer version is available. Existing records with a `StorageKey` keep their archived Blob read path. Historical objects are not deleted as part of the migration.
+
+Azure Blob remains in use for general files and branding assets. Service Bus is not on the direct fiscal render, download or email attachment path. Fiscal email delivery state and its outbox event are now saved in one SQL transaction; the dispatcher runs after commit.
+
+## Product document scope and SAR gate
+
+The application issues normal `Factura` documents only. It does not issue Recibo por Honorarios (type 04) and does not replace the SAR Oficina Virtual workflow.
+
+Acuerdo 739-2026 establishes the electronic-document framework, including signature, CAEE, transmission, validation, annulment and provider authorization. The CAEE adapter remains disabled until SAR publishes the technical contract and the product completes registration, technical authorization and required testing. Legacy CAI issuance, a QR code or a generated PDF does not establish SAR electronic authorization.
+
+See the product's [SAR readiness record](https://github.com/jimmybanegas/FacturacionFiscalNext/blob/main/docs/fiscal/ACUERDO-739-2026-READINESS.md) and [print and storage review](https://github.com/jimmybanegas/FacturacionFiscalNext/blob/main/docs/fiscal/INVOICE-PRINT-DESIGN-AND-STORAGE-REVIEW.md) for the detailed sources, retention boundary and renderer evidence.

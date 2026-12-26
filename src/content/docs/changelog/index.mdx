@@ -11,6 +11,10 @@ seo:
 
 Notable changes to the kit, newest first.
 
+## 2026-12-26
+
+- **FacturacionFiscalNext (Honduras): PDF generation no longer requires Blob for new representations (fix).** New fiscal PDFs are regenerated from immutable SQL snapshots and stored render context at download or email time; archived Blob-backed records remain readable. Fiscal email delivery state and its outbox event commit atomically before dispatch. The product uses SQL Server/Azure SQL and does not require PostgreSQL or MinIO. See [FacturacionFiscalNext (Honduras)](/docs/guides/facturacionfiscalnext-honduras/) and [issue #377](https://github.com/jimmybanegas/FacturacionFiscalNext/issues/377).
+
 ## 2026-11-28
 
 - **Release: NuGet publishing uses Trusted Publishing (ci).** The release job no longer reads a stored `NUGET_API_KEY`; it runs in a `nuget` environment and exchanges its GitHub OIDC token for a short-lived key via `NuGet/login`. See [CI/CD](/docs/deployment/ci-cd/) and [#1493](https://github.com/fullstackhero/dotnet-starter-kit/pull/1493).
