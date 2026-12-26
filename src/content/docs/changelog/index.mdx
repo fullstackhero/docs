@@ -11,9 +11,9 @@ seo:
 
 Notable changes to the kit, newest first.
 
-## 2026-12-26
+## 2026-12-27
 
-- **FacturacionFiscalNext (Honduras): PDF generation no longer requires Blob for new representations (fix).** New fiscal PDFs are regenerated from immutable SQL snapshots and stored render context at download or email time; archived Blob-backed records remain readable. Fiscal email delivery state and its outbox event commit atomically before dispatch. The product uses SQL Server/Azure SQL and does not require PostgreSQL or MinIO. See [FacturacionFiscalNext (Honduras)](/docs/guides/facturacionfiscalnext-honduras/) and [issue #377](https://github.com/jimmybanegas/FacturacionFiscalNext/issues/377).
+- **FacturacionFiscalNext (Honduras): remove Redis, S3 and fiscal PDF Blob dependencies (fix).** Fiscal PDFs are regenerated from immutable SQL snapshots and stored render context at download or email time, and their hashes are verified. The unused fiscal representation `StorageKey` column and Blob compatibility path are removed. Azure Blob remains for general files, profile images, tenant branding and a shared production Data Protection key ring wrapped by Key Vault. The product uses SQL Server/Azure SQL and in-process cache/quota services; quota counters reset on process restart and are not shared across API replicas. Redis and S3 are not supported product dependencies. See [FacturacionFiscalNext (Honduras)](/docs/guides/facturacionfiscalnext-honduras/) and [issue #377](https://github.com/jimmybanegas/FacturacionFiscalNext/issues/377).
 
 ## 2026-11-28
 

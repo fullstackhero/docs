@@ -1,6 +1,6 @@
 ---
 title: FacturacionFiscalNext — Honduras fiscal invoicing
-lastUpdated: 2026-12-26
+lastUpdated: 2026-12-27
 description: Product-specific architecture, PDF generation, database and SAR readiness for the FacturacionFiscalNext Honduras invoicing application.
 sidebar:
   label: FacturacionFiscalNext (Honduras)
@@ -20,15 +20,17 @@ This page records the deployment and fiscal-document decisions for the Facturaci
 - Local orchestration: .NET Aspire provisions SQL Server and starts the API and clients.
 - Production: Azure-managed services. Schema changes run through the one-shot DbMigrator; the API does not apply migrations on startup.
 
-PostgreSQL and MinIO are not requirements for this product. Integration tests use SQL Server Testcontainers and Azurite for the Azure Blob behaviors exercised by the general Files module. Optional S3-compatible source support does not provision or require MinIO.
+PostgreSQL, MinIO, Redis and S3 are not supported product dependencies. The application uses SQL Server/Azure SQL, in-process caching, and process-local quota counters. Cache, quota counters and realtime presence are not shared across API replicas; quota counters reset when the API process restarts. Integration tests use SQL Server Testcontainers and Azurite for the Azure Blob behaviors exercised by the general Files module.
+
+In Azure production, ASP.NET Data Protection keys are stored in a dedicated private Blob container shared by API replicas and wrapped by an Azure Key Vault key. The API's managed identity has access to that container and crypto access to the wrapping key; the Azure deployment provisions both. The local Docker Compose profile persists its key ring in a named volume.
 
 ## Fiscal HTML and PDF representations
 
 The issued fiscal document and its issuer, customer, authorization and calculation snapshots are persisted in SQL. The HTML representation and render metadata are persisted with the representation record. New PDF bytes are generated in memory from those immutable snapshots when downloaded or attached to email; new PDFs are not uploaded to Blob Storage.
 
-The representation record captures the template version, PDF hash, QR payload and annulment state needed for regeneration. A regenerated PDF is returned only when its hash matches the recorded hash and a matching renderer version is available. Existing records with a `StorageKey` keep their archived Blob read path. Historical objects are not deleted as part of the migration.
+The representation record captures the template version, PDF hash, QR payload and annulment state needed for regeneration. A regenerated PDF is returned only when its hash matches the recorded hash and a matching renderer version is available. The product owner confirms there are no fiscal representation rows with a `StorageKey`; the database migration removes that column and the application has no archived Blob compatibility path.
 
-Azure Blob remains in use for general files and branding assets. Service Bus is not on the direct fiscal render, download or email attachment path. Fiscal email delivery state and its outbox event are now saved in one SQL transaction; the dispatcher runs after commit.
+Azure Blob remains in use for general files, profile images and tenant branding assets. It is not required for fiscal PDF generation, download or email attachments. Service Bus is not on the direct fiscal render, download or email attachment path. Fiscal email delivery state and its outbox event are saved in one SQL transaction; the dispatcher runs after commit.
 
 ## Product document scope and SAR gate
 
