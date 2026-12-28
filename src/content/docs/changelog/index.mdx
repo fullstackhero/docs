@@ -11,6 +11,10 @@ seo:
 
 Notable changes to the kit, newest first.
 
+## 2026-12-28 — Robatchi
+
+- **Robatchi: one application database (breaking, pre-production).** Robatchi removed the tenant catalog, tenant selectors, tenant headers and JWT claims, tenant branding, and tenant expiry. The admin console and user dashboard keep their `X-FSH-App` sign-in and refresh boundary, and impersonation grants remain revocable. Platform billing and audit reads require explicit permissions. See [Robatchi single-database deployment](/docs/deployment/robatchi-single-database/) for the fresh database cutover.
+
 ## 2026-11-28
 
 - **Release: NuGet publishing uses Trusted Publishing (ci).** The release job no longer reads a stored `NUGET_API_KEY`; it runs in a `nuget` environment and exchanges its GitHub OIDC token for a short-lived key via `NuGet/login`. See [CI/CD](/docs/deployment/ci-cd/) and [#1493](https://github.com/fullstackhero/dotnet-starter-kit/pull/1493).

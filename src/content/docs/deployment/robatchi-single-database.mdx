@@ -1,0 +1,34 @@
+---
+title: Robatchi single-database deployment
+lastUpdated: 2026-12-28
+description: Deploy the single-database Robatchi edition and cut over from the legacy tenant catalog.
+sidebar:
+  label: Robatchi Single Database
+  order: 6
+pageType: guide
+seo:
+  title: 'Robatchi single-database deployment - fresh PostgreSQL cutover'
+  description: 'How to deploy the single-database Robatchi fork on a fresh PostgreSQL database, configure identity and runtime settings, and manage platform billing.'
+  keywords: 'robatchi, single database, remove multitenancy, fresh postgresql, platform billing, impersonation'
+---
+
+This page applies to **Robatchi**, the FullStackHero fork. The admin console, user dashboard, and API use one PostgreSQL database. Each module owns its schema.
+
+## Initialize a fresh database
+
+1. Provision a fresh PostgreSQL database. Set `DatabaseOptions__ConnectionString` on the API and DbMigrator to point to that database. Give the migrator credentials that can apply schema changes.
+2. Configure `Seed__DefaultAdminPassword` for the first run. Set `Seed__DefaultAdminEmail` if you want to replace the default `admin@root.com`.
+3. Run `dotnet run --project src/Host/FSH.Starter.DbMigrator -- apply --seed`. This applies every module's migrations before seeding. The same command can be run again.
+4. Run `dotnet run --project src/Host/FSH.Starter.DbMigrator -- list-pending` to check that all schemas are current, then start the API and both apps.
+
+DbMigrator refuses to write to a database that contains the legacy tenant catalog. This release does not merge or transfer existing tenant data. In development, `seed-demo` adds sample accounts and data to the new database.
+
+## Identity and permissions
+
+Set `apiBase` in each app's runtime `config.json`. The admin console also needs `dashboardUrl` for impersonation handoff. The apps send `X-FSH-App: admin` or `X-FSH-App: dashboard` when signing in and refreshing a session. Remove tenant headers, JWT claim handling, and `defaultTenant` from clients that integrate with Robatchi.
+
+The `Admin` role signs in through the admin console. Other accounts sign in through the user dashboard. Authorized operators can still impersonate a user and revoke the resulting grant. Audit and billing queries operate on platform data and require explicit permissions. Ownership and membership checks still protect individual users' resources.
+
+## Platform billing
+
+In the admin console, open **Billing → Plans** and assign the platform subscription. Assignment replaces the active plan and can issue one subscription invoice per UTC calendar month. The platform wallet and usage counters are shared. With quota enforcement enabled, match the billing plan key in `QuotaOptions:Plans`; missing limits fall back to `QuotaOptions:DefaultPlan`. A plan change does not reset usage counters. Platform administrators can still access the console when the API-call quota is exhausted.
