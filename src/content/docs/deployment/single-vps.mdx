@@ -1,0 +1,54 @@
+---
+title: Single VPS with Caddy
+description: Deploy the Robatchi Compose stack behind Caddy and rehearse a PostgreSQL restore.
+sidebar:
+  order: 5
+pageType: guide
+---
+
+This guide applies to the Robatchi distribution that includes `deploy/vps/`.
+The overlay reuses the base Compose stack and adds automatic HTTPS and scheduled
+PostgreSQL backups. Only Caddy publishes public ports; the API, React apps, and
+S3 host ports are available locally for diagnostics.
+
+## Deploy
+
+Use a Linux host with Docker Engine 28+, Compose 2.24.4+, Bash, `flock`,
+and `curl`. Point four DNS names at the VPS: API, admin, dashboard, and S3.
+Allow inbound TCP 80 and 443 for HTTPS; UDP 443 is used for HTTP/3.
+
+```bash
+cd deploy/vps
+cp .env.example .env
+chmod 600 .env
+$EDITOR .env
+./deploy.sh
+```
+
+Set the four hostnames, matching HTTPS origins, ACME email, database and
+application credentials, and an SMTP provider for real mail. Use a fresh
+PostgreSQL volume for a single-database cutover. The script builds the images,
+runs migrations before starting the API, and checks `/health/live` and
+`/health/ready` through the HTTPS proxy. Rerun `./deploy.sh` to update the stack.
+
+## Back up and restore
+
+The sidecar writes a PostgreSQL archive and SHA-256 checksum to `backups/`
+on start and every 24 hours by default. Retention defaults to 14 days.
+Copy completed archive/checksum pairs off the VPS. PostgreSQL backups do not
+include RustFS objects or the Valkey data protection key ring; retain separate
+backups of both.
+
+On a rehearsal deployment, create a test record, take a backup, and then
+remove the record. Restore the exact archive named by the backup command:
+
+```bash
+./backup-now.sh
+./restore.sh --replace fsh-YYYYMMDD-HHMMSS-ID.dump
+```
+
+The restore checks the checksum and loads the archive into a separate database.
+It stops application writers before switching databases, keeps the previous
+database for rollback, and checks HTTPS health after restart. Confirm the
+record is present again. See `deploy/vps/README.md` for the local TLS rehearsal
+and operational details.
