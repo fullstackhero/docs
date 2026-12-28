@@ -1,0 +1,51 @@
+---
+title: Assistant tasks
+description: Queue, schedule, and track background Assistant work in Robatchi.
+sidebar:
+  order: 18
+pageType: reference
+---
+
+Robatchi distributions with the Assistant task engine can run a turn after
+the client disconnects. The API records the task in PostgreSQL and acknowledges
+creation with `202 Accepted` and a `Location` header. Hangfire runs the turn
+using the owner's current permissions.
+
+## Task API
+
+All paths are under `/api/v1/assistant`. The caller must be signed in and have
+permission to use Assistant. Tasks are private to their owner.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /tasks` | Create a task. Supply `prompt`, `kind`, `autonomyLevel`, and an `idempotencyKey`. |
+| `GET /tasks` | Page through your tasks with `pageNumber`, `pageSize`, and optional `status`. |
+| `GET /tasks/{id}` | Get current status and the latest result. |
+| `POST /tasks/{id}/stop` | Cancel execution or pause future recurring executions. Supply a `reason`. |
+| `POST /tasks/{id}/resume` | Resume a cancelled or failed task. For an event task, wait for the next delivery. |
+| `POST /tasks/{id}/trigger` | Deliver an event to your own event task. Supply the matching `eventTrigger` and a stable `deliveryId`. |
+| `POST /conversations/{id}/messages/async` | Queue a reply with `content` and an `idempotencyKey`. Read the result from the returned task URL. |
+
+The create key is scoped to the owner. Reusing a key for the same request
+returns the same task; reusing it for a different request returns `409 Conflict`.
+The synchronous conversation endpoint keeps its existing response.
+
+## Schedules and progress
+
+- `Immediate` starts as soon as a worker can take it.
+- `Scheduled` takes either `schedule.runAtUtc`, or a five-field
+  `schedule.cronExpression` and optional `schedule.timeZoneId` (UTC by default).
+- `EventTriggered` waits for a delivery that matches its `eventTrigger`.
+
+Use `GET /tasks/{id}` after reconnecting. Connected clients can listen for
+`AssistantTaskChanged` on the authenticated `/api/v1/realtime/hub`; notifications
+contain a task ID and status. They are sent only to its owner.
+
+An interrupted run is not automatically replayed after the model starts.
+Once considered abandoned it moves to `Failed`, and the owner can decide
+whether to resume. Stopping promptly records `Cancelled` and requests
+cancellation of any in-flight model call.
+
+This release runs background turns with read-only tools. Mutating tools still
+use interactive approvals. The local provider remains the default; cost
+accounting and the full autonomy policy are separate features.
