@@ -1,0 +1,47 @@
+---
+title: Assistant model cost
+lastUpdated: 2026-12-29
+description: Configure model tiers, estimate token costs and read measured assistant usage in Robatchi.
+sidebar:
+  label: Assistant model cost
+pageType: reference
+---
+
+In the Robatchi distribution, each assistant model invocation records usage against the authenticated owner and, for background execution, the task. This includes each Responses API call made by Microsoft Agent Framework Harness during a tool loop. Built-in `local` calls cost zero. For external calls, the ledger uses provider-reported token counts and the configured USD rates. Missing usage or rates stay unknown, and a replayed metering event does not add another charge.
+
+Run the DbMigrator `apply` command before starting the upgraded API. The migrations create the Billing ledger and add an optional model tier to Assistant tasks. Tasks saved before the upgrade continue using the default model.
+
+## Model selection and pricing
+
+Without a `modelTier`, requests continue to use `Assistant:Model` or the built-in local provider. Configure any of `Economy`, `Standard` or `Strong` for `openai` or `harness`. Send that tier in the JSON body of synchronous chat, queued chat or task creation. A queued task keeps its selected tier across runs. Unconfigured tiers return `400`; the local provider needs no tier.
+
+The following is an example of structure and units, not a provider price list. Set rates by the model identifier reported by the provider, adding entries for versioned IDs as needed.
+
+```json
+{
+  "Assistant": {
+    "Provider": "harness",
+    "Model": "model-standard",
+    "ModelTiers": {
+      "Economy": "model-economy",
+      "Standard": "model-standard",
+      "Strong": "model-strong"
+    },
+    "ModelRates": {
+      "model-economy": {
+        "InputUsdPerMillion": 2,
+        "CachedInputUsdPerMillion": 0.5,
+        "OutputUsdPerMillion": 8
+      }
+    }
+  }
+}
+```
+
+An omitted cached-input rate uses the ordinary input rate. When the configured cached price is different and the response does not say how many tokens were cached, the measured cost is unknown. A failed or interrupted external invocation that returns no usage is also recorded with unknown cost.
+
+## Estimate and report
+
+- `GET /api/v1/assistant/model-cost/estimate?modelTier=Economy&inputTokens=500&outputTokens=100` estimates a **single model call** from the supplied token counts and assumes no cache hits. Omit `modelTier` for the default model. The response includes the selected provider and model and a nullable `estimatedCostUsd`. It does not call the provider, predict future tool rounds or cap actual spend.
+- `GET /api/v1/billing/model-usage/totals` requires `Permissions.Billing.View`. Filter by `ownerUserId`, `taskId`, or both. The result shows call count, reported input/output counts, `knownCostUsd`, `callsWithoutUsage` and `callsWithoutCost`. A zero known-cost subtotal with calls missing a price is not proof that those calls were free.
+- The owner's task read and list APIs return `costSoFarUsd` as the known-cost subtotal. Totals update after the outbox delivers the events to Billing. No change is made to wallet balances or tool approval.
